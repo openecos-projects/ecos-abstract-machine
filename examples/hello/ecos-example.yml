@@ -1,0 +1,17 @@
+schema: 1
+name: am-hello
+sources:
+  - main.c
+defines:
+  - main=am_main
+components:
+  - am-runtime
+requires:
+  - console
+# These linker scripts lack one or both AM heap boundaries.
+unsupported_boards:
+  - starrysky-c1
+  - starrysky-c2
+  - starrysky-l3
+  - starrysky-l3-1
+  - ch32v103c8t6

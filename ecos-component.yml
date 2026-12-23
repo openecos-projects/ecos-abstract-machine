@@ -1,0 +1,16 @@
+schema: 1
+id: am-runtime
+name: ECOS Abstract Machine TRM and UART IOE
+cmake_target: ecos::am::runtime
+sources:
+  - src/trm.c
+  - src/ioe.c
+include_dirs:
+  - include
+  - upstream/am/include
+  - upstream/klib/include
+  - ../../boards/include
+dependencies:
+  - core-runtime
+requires:
+  - console
