@@ -39,6 +39,14 @@ python3 tools/ecos.py --sdk "$PWD" build --project testdir/am-hello
 python3 environments/abstract-machine/tests/rv32.py am-hello testdir/am-hello
 ```
 
+## T2-Pico 图形和输入
+
+使用 `ecos am run am-pixels --board t2-pico --path testdir` 创建并检查[图形实验](examples/pixels/README.md)。工程显式选择 `am-panel, am-sdram, am-runtime`，开启外部堆，在 `ecos_am_sdram_init` 和 `ioe_init` 成功后调用 `<ecos/am/panel.h>` 的 `ecos_am_panel_init(width, height)`。`ecos_am_panel_deinit()` 释放帧缓存和 SSI。仅支持单个前台调用者。
+
+- `AM_GPU_CONFIG` 和 `AM_GPU_STATUS` 描述软件缓冲区。`AM_GPU_FBDRAW` 输入为行优先 `0x00RRGGBB`，保留原始行距裁剪越界坐标。矩形宽高均须在逻辑屏范围内。`sync=true` 全屏同步输出，允许空矩形单独刷新。128×128 原尺寸显示，400×300 采用最近邻缩放并加上下黑边。无加速命令或帧率保证。
+- `AM_INPUT_KEYBRD` 轮询 USER 电平变化作为空格按下和释放。串口英文字母、回车、Esc 和 `8/2/4/6` 映射字母、回车、退出和上、下、左、右，下一次读返回释放。忽略未知字节。无硬件消抖或 ANSI 组合键解析。避免与 `AM_UART_RX` 竞争同一字节流。
+- [课程适配说明](model/README.md)包含本地课程源码的 T2 固件入口。长时间任务栈探针用 `python3 environments/abstract-machine/tests/soak.py testdir/am-thread-os`，只适用于默认 CL1 构建和当前任务布局。
+
 ## CL1 上的外部堆
 
 [am-sdram-heap](examples/sdram-heap/README.md) 使用 T1-Pico 或 T2-Pico 启动时登记的 SDRAM，源文件在 `sdram/`。要移植使用大块内存的课程程序，在 `ecos-example.yml` 中选择 `components: [am-sdram, am-runtime]` 和 `requires: [console, sdram]`，设置 `.ecos/project.config` 中的 `CONFIG_BOARD_SDRAM_HEAP=y`。在第一次使用 `heap` 或启动任务前执行初始化。
@@ -70,7 +78,7 @@ T2-Pico 和 T1-Pico 的默认 Flash XIP 工程可进一步运行 [am-yield-os](e
 
 `tests/rv32.py` 对这两个实验执行实际 BSP、UART 及 CLINT 固件，模型提供寄存器读数和机器态异常投递。此阶段的板级 CTE 仍需实测 MTIP、上下文恢复、栈余量和串口。
 
-模型核对制品，运行实际 BIN 启动路径，使用模拟控制台与计数器检查输出、退出码和错误路径。它只针对 SDK 默认构建的六个示例。`am-hello` 另检查计时器声明、回绕和失败重试，`am-uptime` 检查计数停走时的有限等待。时基精度、硬件复位和物理串口仍需另行测量。
+模型核对制品，运行实际 BIN 启动路径，使用模拟控制台与计数器检查输出、退出码和错误路径。它只针对 SDK 默认构建的七个示例。`am-hello` 另检查计时器声明、回绕和失败重试，`am-uptime` 检查计数停走时的有限等待。时基精度、硬件复位和物理串口仍需另行测量。
 
 在安装了 `unicorn` 和 `pyelftools` 的 Python 环境中，可以从 SDK 根目录运行 L4 的 ELF 测试。
 

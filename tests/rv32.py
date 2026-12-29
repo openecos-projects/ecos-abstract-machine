@@ -103,13 +103,13 @@ class Image:
         if self.timer:
             assert not self.clock_writes
 
-    def call(self, name, *args, error=None):
+    def call(self, name, *args, error=None, budget=50000):
         cpu, s = self.cpu, self.symbols
         cpu.reg_write(reg.UC_RISCV_REG_RA, s['main'])
         for i, arg in enumerate(args):
             cpu.reg_write(reg.UC_RISCV_REG_A0 + i, arg)
         end = s['main'] if error is None else s['halt']
-        cpu.emu_start(s[name], end, count=50000)
+        cpu.emu_start(s[name], end, count=budget)
         assert cpu.reg_read(reg.UC_RISCV_REG_PC) == end, name
         result = cpu.reg_read(reg.UC_RISCV_REG_A0)
         if error is not None:
@@ -152,7 +152,10 @@ class Image:
 
 def verify(project, example):
     image = Image(project)
-    if example == 'am-sdram-heap':
+    if example == 'am-pixels':
+        from t2_panel import check_panel
+        check_panel(image)
+    elif example == 'am-sdram-heap':
         from cl1_sdram import check_sdram
         check_sdram(image)
     elif example in ('am-yield-os', 'am-thread-os'):
@@ -181,7 +184,7 @@ if __name__ == '__main__':
         sys.exit('Run without -O to enable model checks')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('example', choices=['am-hello', 'am-uptime', 'am-cpu-check',
-                                            'am-yield-os', 'am-thread-os', 'am-sdram-heap'])
+                                            'am-yield-os', 'am-thread-os', 'am-sdram-heap', 'am-pixels'])
     parser.add_argument('project', type=Path)
     parser.add_argument('--expect-sdram-disabled', action='store_true',
                         help='check the T2 negative case with BOARD_SDRAM_HEAP=n')

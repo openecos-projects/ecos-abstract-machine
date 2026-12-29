@@ -1,0 +1,6 @@
+schema: 1
+name: am-pixels
+sources: [main.c]
+defines: [main=am_main]
+components: [am-panel, am-sdram, am-runtime]
+requires: [console, display, qspi-bus, sdram, button, monotonic-time]

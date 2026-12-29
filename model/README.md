@@ -2,6 +2,12 @@
 
 在 ECOS Embedded SDK 4.x 源码树内运行 `environments/abstract-machine/model/run.py`。它直接编译用户指定的本地 AM 程序，复用 AM 的 TRM、IOE 和 SDK 的时间、堆、libc 与 RISC-V 中断原语。使用独立的 RV32IM Zicsr 单 hart 模型、128 MiB RAM 和模拟设备。**`model.elf` 只供 Unicorn 加载，不能烧录到开发板。**
 
+## T2-Pico 固件模型
+
+从 SDK 根目录调用 `python3 -B environments/abstract-machine/model/t2.py all --source "$AM_KERNELS_HOME"`。也可把 `all` 换成 `ant`、`snake` 或 `typing-game`。已验来源是 `NJU-ProjectN/am-kernels` 标记 `76c80f8b5b4fdeeabe1b7caa167953cd64c16545` 的本地课程副本，保留根目录及程序自带许可。请仅使用有权使用的本地源码。适配器不会下载或分发课程素材。
+
+脚本在临时工程中加入板级初始化和简单的确定性 `rand`，调整头文件、无参数入口、未使用参数和有符号比较。`demo` 只选择 `ant`，检查分配失败。`typing-game` 额外链接工具链的 `libgcc` 支持 64 位除法。用实际 T2-Pico Flash XIP 固件验证显示和输入，观测至少三个不同的完整 RGB565 帧及上下黑边。`ant` 取得四帧后停止，另外两个程序须消费串口输入并以 0 退出。这里没有运行完整课程应用集、烧录设备或测量物理刷新率。
+
 ## 准备与运行
 
 先准备 SDK 的 RISC-V GCC 工具链与 Python 依赖。模型额外依赖 `unicorn`、`pyelftools`。交互图形窗口需要 `pygame-ce` 和可用的 SDL 显示环境。视频例程需要 FFmpeg，可通过 `FFMPEG` 指定可执行文件。默认查找 SDK 管理的工具链，然后查找 `PATH` 中的 `riscv-none-elf-gcc`。如需指定编译器前缀，可设置 `CROSS_COMPILE`。

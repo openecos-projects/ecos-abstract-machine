@@ -1,0 +1,9 @@
+schema: 1
+id: am-panel
+name: T2-Pico AM display and input
+cmake_target: ecos::am::panel
+sources: [panel.c, input.c]
+include_dirs: [include]
+dependencies: [am-sdram]
+private_dependencies: [device-st7735]
+requires: [display, qspi-bus, sdram, button, monotonic-time]

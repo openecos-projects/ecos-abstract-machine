@@ -34,7 +34,9 @@ bool ioe_init(void)
     return true;
 }
 
-void ioe_read(int reg, void *buf)
+/* Optional board IOE components override the public entries and delegate
+ * registers they do not own to these defaults. */
+void ecos_am_base_read(int reg, void *buf)
 {
     if (!buf)
         halt(1);
@@ -81,9 +83,12 @@ void ioe_read(int reg, void *buf)
     }
 }
 
-void ioe_write(int reg, void *buf)
+void ecos_am_base_write(int reg, void *buf)
 {
     if (!buf || reg != AM_UART_TX)
         halt(1);
     putch(((AM_UART_TX_T *)buf)->data);
 }
+
+void ioe_read(int, void *) __attribute__((weak, alias("ecos_am_base_read")));
+void ioe_write(int, void *) __attribute__((weak, alias("ecos_am_base_write")));
