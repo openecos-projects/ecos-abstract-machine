@@ -1,0 +1,8 @@
+schema: 1
+name: am-thread-os
+sources: [main.c]
+defines: [main=am_main]
+components: [am-cte-cl1, am-runtime]
+requires: [console, clint]
+# L5 also has a CLINT, but its RV32E ABI has only 16 integer registers.
+unsupported_boards: [starrysky-l5]

@@ -1,4 +1,4 @@
-"""Verify the three SDK AM examples from their reset BIN with a simulated console and CLINT."""
+"""Run SDK AM firmware from its reset BIN with simulated devices."""
 import argparse
 import struct
 import sys
@@ -28,14 +28,15 @@ class Image:
         self.timer = self.l5 or self.board in ('starrysky-t1-pico', 'starrysky-t2-pico')
         self.mtime = 0x0201bff8 if self.l5 else 0x0200bff8
 
-    def start(self, init=0, write=1, step_us=250, pll=False):
+    def start(self, init=0, write=1, step_us=250, pll=False, *, real_bsp=False):
         s = self.symbols
         cpu = self.cpu = Uc(UC_ARCH_RISCV, UC_MODE_RISCV32)
         cpu.mem_map(self.entry, (len(self.binary) + 4095) & ~4095, UC_PROT_READ | UC_PROT_EXEC)
         cpu.mem_write(self.entry, self.binary)
         if self.board.startswith('starrysky-t'):
-            cpu.mem_map(0x01000000, 0x10000)
-            cpu.mem_map(0x01800000, 0x10000)
+            ram = 0x4000 if self.board == 'starrysky-t1-pico' else 0x10000
+            cpu.mem_map(0x01000000, ram)
+            cpu.mem_map(0x01800000, ram)
             if self.board == 'starrysky-t1-pico':
                 cpu.mem_map(0x100b0000, 4096)
                 cpu.mem_map(0x80000000, 0x40000)
@@ -68,8 +69,9 @@ class Image:
             cpu.reg_write(reg.UC_RISCV_REG_A0, result & 0xffffffff)
             cpu.reg_write(reg.UC_RISCV_REG_PC, cpu.reg_read(reg.UC_RISCV_REG_RA))
 
-        for name in ('bsp_console_init', 'bsp_console_write'):
-            cpu.hook_add(UC_HOOK_CODE, console, begin=s[name], end=s[name])
+        if not real_bsp:
+            for name in ('bsp_console_init', 'bsp_console_write'):
+                cpu.hook_add(UC_HOOK_CODE, console, begin=s[name], end=s[name])
         cpu.emu_start(self.entry, s['main'], count=500000)
         assert cpu.reg_read(reg.UC_RISCV_REG_PC) == s['main']
         cpu.mem_write(s['ecos_am_exit_code'], b'\xa5' * 4)
@@ -148,7 +150,10 @@ class Image:
 
 def verify(project, example):
     image = Image(project)
-    if example == 'am-hello':
+    if example in ('am-yield-os', 'am-thread-os'):
+        from cl1_cte import check_cte
+        check_cte(image, example)
+    elif example == 'am-hello':
         image.run(b'Hello from ECOS AM\n', 0)
         image.run(b'', -2, init=-2)
         image.run(b'', 1, write=0)
@@ -170,7 +175,8 @@ if __name__ == '__main__':
     if not __debug__:
         sys.exit('Run without -O to enable model checks')
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('example', choices=['am-hello', 'am-uptime', 'am-cpu-check'])
+    parser.add_argument('example', choices=['am-hello', 'am-uptime', 'am-cpu-check',
+                                            'am-yield-os', 'am-thread-os'])
     parser.add_argument('project', type=Path)
     args = parser.parse_args()
     verify(args.project, args.example)

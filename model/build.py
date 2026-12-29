@@ -126,7 +126,8 @@ def build(name, source, out, nemu=None):
     includes += [SDK / path / 'include' for path in ('components/core', 'components/libc',
                  'components/heap', 'arch/riscv', 'boards', 'hal/time')]
     common += ['-I' + str(p) for p in includes]
-    sources = [HERE / 'start.S', HERE / 'cte.c', HERE / 'platform.c', AM / 'src/trm.c', AM / 'src/ioe.c']
+    sources = [HERE / 'start.S', AM / 'cte/trap.S', AM / 'cte/context.c', HERE / 'cte.c',
+               HERE / 'platform.c', AM / 'src/trm.c', AM / 'src/ioe.c']
     sources += [SDK / 'components' / path for path in ('time/src/time.c', 'heap/src/heap.c',
                 'libc/src/stdio.c', 'libc/src/stdio_port.c', 'libc/src/string.c')]
     objects = []

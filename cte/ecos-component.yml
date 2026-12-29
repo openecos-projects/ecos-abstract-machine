@@ -1,0 +1,8 @@
+schema: 1
+id: am-cte-cl1
+name: AM single-hart machine contexts for CL1
+cmake_target: ecos::am::cte_cl1
+sources: [context.c, trap.S, cl1.c]
+dependencies: [am-runtime]
+private_dependencies: [arch-riscv, driver-clint]
+requires: [clint]

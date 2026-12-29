@@ -9,6 +9,10 @@ volatile int ecos_am_exit_code;
 
 void halt(int code)
 {
+#if defined(CONFIG_SOC_CL1_2606) || defined(CONFIG_SOC_CL1_2512)
+    /* A pending machine timer must not resume another AM task after halt. */
+    __asm__ volatile("csrci mstatus, 8" ::: "memory");
+#endif
     /* Keep the result visible to a debugger without requiring EBREAK or WFI. */
     ecos_am_exit_code = code;
     for (;;) {
