@@ -28,7 +28,7 @@ class Image:
         self.timer = self.l5 or self.board in ('starrysky-t1-pico', 'starrysky-t2-pico')
         self.mtime = 0x0201bff8 if self.l5 else 0x0200bff8
 
-    def start(self, init=0, write=1, step_us=250, pll=False, *, real_bsp=False):
+    def start(self, init=0, write=1, step_us=250, pll=False, *, real_bsp=False, setup=None):
         s = self.symbols
         cpu = self.cpu = Uc(UC_ARCH_RISCV, UC_MODE_RISCV32)
         cpu.mem_map(self.entry, (len(self.binary) + 4095) & ~4095, UC_PROT_READ | UC_PROT_EXEC)
@@ -72,6 +72,8 @@ class Image:
         if not real_bsp:
             for name in ('bsp_console_init', 'bsp_console_write'):
                 cpu.hook_add(UC_HOOK_CODE, console, begin=s[name], end=s[name])
+        if setup:
+            setup(self)
         cpu.emu_start(self.entry, s['main'], count=500000)
         assert cpu.reg_read(reg.UC_RISCV_REG_PC) == s['main']
         cpu.mem_write(s['ecos_am_exit_code'], b'\xa5' * 4)
@@ -87,14 +89,14 @@ class Image:
                 cpu.mem_write(address, struct.pack('<I', high ^ 1))
             self.high_reads += 1
 
-    def run(self, expected, code, **options):
+    def run(self, expected, code, *, budget=20000000, **options):
         self.start(**options)
         cpu, s = self.cpu, self.symbols
         # GCC may inline halt into main and drop its standalone symbol.
         exit_addr = s['ecos_am_exit_code']
         cpu.hook_add(UC_HOOK_MEM_WRITE, lambda uc, *args: uc.emu_stop(),
                      begin=exit_addr, end=exit_addr)
-        cpu.emu_start(s['main'], 0, count=20000000)
+        cpu.emu_start(s['main'], 0, count=budget)
         assert cpu.mem_read(exit_addr, 4) == struct.pack('<i', code), (code, self.output)
         assert self.output == expected, self.output
         assert cpu.mem_read(s['ecos_runtime_result'], 8) == bytes(8)
@@ -150,7 +152,10 @@ class Image:
 
 def verify(project, example):
     image = Image(project)
-    if example in ('am-yield-os', 'am-thread-os'):
+    if example == 'am-sdram-heap':
+        from cl1_sdram import check_sdram
+        check_sdram(image)
+    elif example in ('am-yield-os', 'am-thread-os'):
         from cl1_cte import check_cte
         check_cte(image, example)
     elif example == 'am-hello':
@@ -176,7 +181,20 @@ if __name__ == '__main__':
         sys.exit('Run without -O to enable model checks')
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('example', choices=['am-hello', 'am-uptime', 'am-cpu-check',
-                                            'am-yield-os', 'am-thread-os'])
+                                            'am-yield-os', 'am-thread-os', 'am-sdram-heap'])
     parser.add_argument('project', type=Path)
+    parser.add_argument('--expect-sdram-disabled', action='store_true',
+                        help='check the T2 negative case with BOARD_SDRAM_HEAP=n')
     args = parser.parse_args()
-    verify(args.project, args.example)
+    if args.expect_sdram_disabled:
+        if args.example != 'am-sdram-heap':
+            parser.error('--expect-sdram-disabled requires am-sdram-heap')
+        image = Image(args.project)
+        assert image.board == 'starrysky-t2-pico' and 'hal_sdram_init' not in image.symbols
+        # No SDRAM mapping: even a speculative pool write fails the model.
+        image.run(b'AM SDRAM unavailable\n', -3)
+        assert struct.unpack('<II', image.cpu.mem_read(image.symbols['heap'], 8)) == (
+            image.symbols['_heap_start'], image.symbols['_heap_end'])
+        print('T2 disabled SDRAM rejected without external memory access')
+    else:
+        verify(args.project, args.example)

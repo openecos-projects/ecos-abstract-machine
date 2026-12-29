@@ -1,0 +1,9 @@
+schema: 1
+id: am-sdram
+name: AM external heap and Klib allocation
+cmake_target: ecos::am::sdram
+sources: [sdram.c]
+include_dirs: [include]
+dependencies: [am-runtime]
+private_dependencies: [heap]
+requires: [sdram]

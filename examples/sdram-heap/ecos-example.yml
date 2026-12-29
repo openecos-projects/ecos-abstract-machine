@@ -1,0 +1,6 @@
+schema: 1
+name: am-sdram-heap
+sources: [main.c]
+defines: [main=am_main]
+components: [am-sdram, am-runtime]
+requires: [console, sdram]

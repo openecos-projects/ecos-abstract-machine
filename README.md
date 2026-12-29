@@ -25,11 +25,11 @@ python3 tools/ecos.py --sdk "$PWD" build --project testdir/am-hello
 
 ## 板级已接入的功能
 
-- TRM 提供 `putch`、`halt` 和由链接脚本 `_heap_start`、`_heap_end` 定义的 `Area heap`。应用自行管理该区间时应避免与其他分配器重复使用。
+- TRM 提供 `putch`、`halt` 和默认由链接脚本 `_heap_start`、`_heap_end` 定义的 `Area heap`。应用自行管理该区间时应避免与其他分配器重复使用。
 - IOE 支持 UART_CONFIG、UART_TX、UART_RX。采用 BSP 文本控制台的换行转换，接收无数据时返回 `(char)-1`。初始化失败、读写错误或短写会停止程序。
 - Timer IOE 在具备 `monotonic-time` 的目标上通过 SDK `time` 组件读取 CLINT。`AM_TIMER_UPTIME.us` 从首次成功 `ioe_init()` 开始计时，重复初始化保留原点。首次读取时基失败返回 `false`，允许重试。保持时钟稳定，串行调用。`AM_TIMER_CONFIG.has_rtc` 始终为 `false`。L4 的 `present` 为 `false`。
 - 其他设备的 CONFIG 查询返回 `present=false`。不支持的读写调用 `halt(1)`。计时采样错误、检测到换频或微秒数倒退时调用 `halt` 记录 SDK 错误。暂未实现 VME 和多核 MPE。
-- 复用上游 Klib 的头文件和 `putstr`、`io_read`、`io_write` 等宏。仅能链接 ECOS libc 实际提供的库函数，未接入完整 Klib 或上游 Make 构建系统。
+- 复用上游 Klib 的头文件和 `putstr`、`io_read`、`io_write` 等宏。板级库函数来自 ECOS libc，可选的 `am-sdram` 另提供四个动态分配函数。尚未接入完整 Klib 或上游 Make 构建系统。
 
 ## 验证
 
@@ -39,6 +39,29 @@ python3 tools/ecos.py --sdk "$PWD" build --project testdir/am-hello
 python3 environments/abstract-machine/tests/rv32.py am-hello testdir/am-hello
 ```
 
+## CL1 上的外部堆
+
+[am-sdram-heap](examples/sdram-heap/README.md) 使用 T1-Pico 或 T2-Pico 启动时登记的 SDRAM，源文件在 `sdram/`。要移植使用大块内存的课程程序，在 `ecos-example.yml` 中选择 `components: [am-sdram, am-runtime]` 和 `requires: [console, sdram]`，设置 `.ecos/project.config` 中的 `CONFIG_BOARD_SDRAM_HEAP=y`。在第一次使用 `heap` 或启动任务前执行初始化。
+
+```c
+#include <am.h>
+#include <klib.h>
+#include <ecos/am/sdram.h>
+
+int main(const char *args) {
+    (void)args;
+    int status = ecos_am_sdram_init(8u * 1024u * 1024u);
+    if (status != ECOS_OK) return status;
+    /* The 8 MiB area and the Klib allocation do not overlap. */
+    uint32_t *pixels = calloc(400u * 300u, sizeof(*pixels));
+    if (!pixels) return 1;
+    free(pixels);
+    return 0;
+}
+```
+
+保留区按 4096 字节对齐，大小是页的正整数倍，保留到复位。`malloc`、`calloc`、`realloc` 和 `free` 在剩余外部池中工作。不要释放 `heap.start`，不要在中断中调用分配函数。初始化失败保留原区域，重复初始化返回 `ECOS_ERR_BUSY`。仅选用 `am-runtime` 时不会自动将 `heap` 迁到 SDRAM。
+
 ## CL1 上的异常与任务切换
 
 T2-Pico 和 T1-Pico 的默认 Flash XIP 工程可进一步运行 [am-yield-os](examples/yield-os/README.md) 和 [am-thread-os](examples/thread-os/README.md)。这两个示例由 NJU-ProjectN/am-kernels 的同名程序移植，随附上游许可。它们运行在片内 SRAM 中，不依赖独立软件模型的 128 MiB RAM。构建和执行命令见各示例目录。
@@ -47,7 +70,7 @@ T2-Pico 和 T1-Pico 的默认 Flash XIP 工程可进一步运行 [am-yield-os](e
 
 `tests/rv32.py` 对这两个实验执行实际 BSP、UART 及 CLINT 固件，模型提供寄存器读数和机器态异常投递。此阶段的板级 CTE 仍需实测 MTIP、上下文恢复、栈余量和串口。
 
-模型核对制品，运行实际 BIN 启动路径，使用模拟控制台与计数器检查输出、退出码和错误路径。它只针对 SDK 默认构建的五个示例。`am-hello` 另检查计时器声明、回绕和失败重试，`am-uptime` 检查计数停走时的有限等待。时基精度、硬件复位和物理串口仍需另行测量。
+模型核对制品，运行实际 BIN 启动路径，使用模拟控制台与计数器检查输出、退出码和错误路径。它只针对 SDK 默认构建的六个示例。`am-hello` 另检查计时器声明、回绕和失败重试，`am-uptime` 检查计数停走时的有限等待。时基精度、硬件复位和物理串口仍需另行测量。
 
 在安装了 `unicorn` 和 `pyelftools` 的 Python 环境中，可以从 SDK 根目录运行 L4 的 ELF 测试。
 
