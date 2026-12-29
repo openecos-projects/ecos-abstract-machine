@@ -1,0 +1,12 @@
+schema: 1
+name: am-cpu-check
+sources: [main.c]
+defines: [main=am_main]
+components: [am-runtime]
+requires: [console]
+unsupported_boards:
+  - starrysky-c1
+  - starrysky-c2
+  - starrysky-l3
+  - starrysky-l3-1
+  - ch32v103c8t6

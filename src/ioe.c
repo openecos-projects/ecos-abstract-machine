@@ -1,9 +1,36 @@
 #include <am.h>
 #include <ecos/bsp/console.h>
+#include <ecos/time.h>
+
+#ifdef ECOS_HAS_MONOTONIC_TIME
+static ecos_time_point_t origin;
+static uint64_t last_us;
+
+static uint64_t uptime_us(void)
+{
+    if (!origin.frequency_hz)
+        halt(ECOS_ERR_INVALID_STATE);
+    ecos_time_point_t now;
+    uint64_t us;
+    ecos_err_t err = ecos_time_now(&now);
+    if (err == ECOS_OK)
+        err = ecos_time_elapsed_us(&origin, &now, &us);
+    if (err != ECOS_OK)
+        halt(err);
+    if (us < last_us)
+        halt(ECOS_ERR_INVALID_STATE);
+    last_us = us;
+    return us;
+}
+#endif
 
 bool ioe_init(void)
 {
-    /* The TRM entry already initialized the board console. */
+    /* The console is ready. Repeated calls must preserve the AM time origin. */
+#ifdef ECOS_HAS_MONOTONIC_TIME
+    if (!origin.frequency_hz)
+        return ecos_time_now(&origin) == ECOS_OK;
+#endif
     return true;
 }
 
@@ -25,7 +52,15 @@ void ioe_read(int reg, void *buf)
     }
     case AM_TIMER_CONFIG:
         *(AM_TIMER_CONFIG_T *)buf = (AM_TIMER_CONFIG_T){0};
+#ifdef ECOS_HAS_MONOTONIC_TIME
+        ((AM_TIMER_CONFIG_T *)buf)->present = true;
+#endif
         break;
+#ifdef ECOS_HAS_MONOTONIC_TIME
+    case AM_TIMER_UPTIME:
+        *(AM_TIMER_UPTIME_T *)buf = (AM_TIMER_UPTIME_T){ .us = uptime_us() };
+        break;
+#endif
     case AM_INPUT_CONFIG:
         *(AM_INPUT_CONFIG_T *)buf = (AM_INPUT_CONFIG_T){0};
         break;

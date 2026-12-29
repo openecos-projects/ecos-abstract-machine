@@ -19,12 +19,19 @@ python3 tools/ecos.py --sdk "$PWD" build --project testdir/am-hello
 
 - TRM 提供 `putch`、`halt` 和由链接脚本 `_heap_start`、`_heap_end` 定义的 `Area heap`。应用自行管理该区间时应避免与其他分配器重复使用。
 - IOE 支持 UART_CONFIG、UART_TX、UART_RX。采用 BSP 文本控制台的换行转换，接收无数据时返回 `(char)-1`。初始化失败、读写错误或短写会停止程序。
-- 其他设备的 CONFIG 查询返回 `present=false`。不支持的读写调用 `halt(1)`。暂未实现单调微秒计时、CTE、VME、MPE。
+- Timer IOE 在具备 `monotonic-time` 的目标上通过 SDK `time` 组件读取 CLINT。`AM_TIMER_UPTIME.us` 从首次成功 `ioe_init()` 开始计时，重复初始化保留原点。首次读取时基失败返回 `false`，允许重试。保持时钟稳定，串行调用。`AM_TIMER_CONFIG.has_rtc` 始终为 `false`。L4 的 `present` 为 `false`。
+- 其他设备的 CONFIG 查询返回 `present=false`。不支持的读写调用 `halt(1)`。计时采样错误、检测到换频或微秒数倒退时调用 `halt` 记录 SDK 错误。暂未实现 CTE、VME、MPE。
 - 复用上游 Klib 的头文件和 `putstr`、`io_read`、`io_write` 等宏。仅能链接 ECOS libc 实际提供的库函数，未接入完整 Klib 或上游 Make 构建系统。
 
 ## 验证
 
-`am-hello` 依赖板级 console 和两个链接堆边界。已交叉链接 StarrySky L4C1、L4C2、L4C3、L5 和 T1 Pico。新板卡还需核对链接脚本与 BSP。
+`am-hello` 和 [am-cpu-check](examples/cpu-check/README.md) 依赖板级 console 和两个链接堆边界，支持 StarrySky L4C1、L4C2、L4C3、L5、T1-Pico 和 T2-Pico。[am-uptime](examples/uptime/README.md) 支持 L5、T1-Pico 和 T2-Pico。三个例程都可以在 SDK 根目录用 Unicorn 运行下列模型，把示例名和工程目录换成要验证的组合。
+
+```sh
+python3 environments/abstract-machine/tests/rv32.py am-hello testdir/am-hello
+```
+
+模型核对制品，运行实际 BIN 启动路径，使用模拟控制台与计数器检查输出、退出码和错误路径。它只针对 SDK 默认构建的三个示例。`am-hello` 另检查计时器声明、回绕和失败重试，`am-uptime` 检查计数停走时的有限等待。时基精度、硬件复位和物理串口仍需另行测量。
 
 在安装了 `unicorn` 和 `pyelftools` 的 Python 环境中，可以从 SDK 根目录运行 L4 的 ELF 测试。
 

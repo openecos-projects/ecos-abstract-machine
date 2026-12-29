@@ -1,0 +1,6 @@
+schema: 1
+name: am-uptime
+sources: [main.c]
+defines: [main=am_main]
+components: [am-runtime]
+requires: [console, monotonic-time]
