@@ -2,6 +2,20 @@
 
 ECOS Embedded SDK 4.x 的可选 RISC-V AM 适配。将本仓库作为 SDK 的 `environments/abstract-machine` 子模块使用。需要支持环境组件和示例发现的 ECOS CLI。
 
+## 运行自己编写的程序
+
+在已选中配套 SDK 的环境中可以直接模拟本地课程程序，或将源码导入独立板级工程。以下命令从课程目录的父目录执行。
+
+```sh
+ecos am run ./my-lab --mainargs 41
+ecos am build ./my-lab --board t2-pico --mainargs 41
+ecos am run --project ./my-lab-ecos
+```
+
+`run` 在临时目录编译 C 和汇编，`build` 导入副本并生成固件，只导入用 `import`。多入口可用多次 `--src` 指定文件，`--no-args` 用于 `int main(void)`。图形课程在模拟器用 `--window`，无头用 `--frames N`，板级构建显式选 `--devices panel`。其他模式为 `basic`、`timer`、`sdram`、`cte`。启动适配器位于 `student/`，为导入工程和独立模型补充 `rand`、`srand`、`atoi`、`abs`、`strcat`、`strrchr`、`sprintf`、`vsprintf` 和 `exit`。板级动态分配要求 `sdram` 或 `panel`。已改写的工程默认报告自己的输出和退出值，`--check` 强制原实验断言。
+
+可信 GNU Make 课程工程若声明 `NAME`、`SRCS` 并包含 `$(AM_HOME)/Makefile`，可以将 `AM_HOME` 指向本子模块，使用 `make ARCH=riscv32-ecos run` 或 `make ARCH=riscv32-ecos BOARD=t2-pico image`。只支持项目内相对源码路径，保留课程端自行生成资源的责任。原 Makefile 的编译标志、库列表、完整上游构建规则不会自动导入。
+
 ## 运行 am-kernels
 
 [RV32 模型使用指南](model/README.md)提供 `kernels`、`cpu-tests` 和 `benchmarks` 三组命令。模型直接运行本地课程程序，支持图形、按键、控制台、时基、单 hart 上下文切换和定时中断。模型专用设备不改变开发板声明。以下命令在 SDK 根目录执行。
@@ -29,7 +43,7 @@ python3 tools/ecos.py --sdk "$PWD" build --project testdir/am-hello
 - IOE 支持 UART_CONFIG、UART_TX、UART_RX。采用 BSP 文本控制台的换行转换，接收无数据时返回 `(char)-1`。初始化失败、读写错误或短写会停止程序。
 - Timer IOE 在具备 `monotonic-time` 的目标上通过 SDK `time` 组件读取 CLINT。`AM_TIMER_UPTIME.us` 从首次成功 `ioe_init()` 开始计时，重复初始化保留原点。首次读取时基失败返回 `false`，允许重试。保持时钟稳定，串行调用。`AM_TIMER_CONFIG.has_rtc` 始终为 `false`。L4 的 `present` 为 `false`。
 - 其他设备的 CONFIG 查询返回 `present=false`。不支持的读写调用 `halt(1)`。计时采样错误、检测到换频或微秒数倒退时调用 `halt` 记录 SDK 错误。暂未实现 VME 和多核 MPE。
-- 复用上游 Klib 的头文件和 `putstr`、`io_read`、`io_write` 等宏。板级库函数来自 ECOS libc，可选的 `am-sdram` 另提供四个动态分配函数。尚未接入完整 Klib 或上游 Make 构建系统。
+- 复用上游 Klib 的头文件和 `putstr`、`io_read`、`io_write` 等宏。板级库函数来自 ECOS libc，可选的 `am-sdram` 另提供四个动态分配函数。尚未接入完整 Klib。
 
 ## 验证
 

@@ -62,16 +62,19 @@ class Image:
         def console(cpu, pc, size, data):
             result = init
             if pc == s['bsp_console_write']:
-                assert cpu.reg_read(reg.UC_RISCV_REG_A1) == 1
+                count = cpu.reg_read(reg.UC_RISCV_REG_A1)
+                if count > 65536:
+                    raise ValueError('Invalid AM console write size')
                 if write == 1:
-                    self.output.extend(cpu.mem_read(cpu.reg_read(reg.UC_RISCV_REG_A0), 1))
-                result = write
+                    self.output.extend(cpu.mem_read(cpu.reg_read(reg.UC_RISCV_REG_A0), count))
+                result = count if write == 1 else write
             cpu.reg_write(reg.UC_RISCV_REG_A0, result & 0xffffffff)
             cpu.reg_write(reg.UC_RISCV_REG_PC, cpu.reg_read(reg.UC_RISCV_REG_RA))
 
         if not real_bsp:
             for name in ('bsp_console_init', 'bsp_console_write'):
-                cpu.hook_add(UC_HOOK_CODE, console, begin=s[name], end=s[name])
+                if name in s:
+                    cpu.hook_add(UC_HOOK_CODE, console, begin=s[name], end=s[name])
         if setup:
             setup(self)
         cpu.emu_start(self.entry, s['main'], count=500000)

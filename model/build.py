@@ -63,14 +63,21 @@ def compiler():
     return str(Path(cc).absolute())
 
 
-def build(name, source, out, nemu=None):
+def build(name, source, out, nemu=None, *, application=None):
     out = out.resolve()
     out.mkdir(parents=True, exist_ok=True)
     cc = compiler()
     root = source / 'kernels' / name
     options = []
     mode = []
-    if name == 'nemu':
+    if application is not None:
+        root = source
+        files = [root / path for path in application['sources']]
+        options = ['-I' + str(root / path) for path in application['include_dirs']]
+        options += ['-I' + str(AM / 'student/include')]
+        if application['no_args']:
+            mode = ['-DKERNEL_NOARGS']
+    elif name == 'nemu':
         if not nemu or not (nemu / 'src/nemu-main.c').is_file():
             raise ValueError('nemu requires an external NEMU_HOME source checkout')
         root = nemu
@@ -130,12 +137,13 @@ def build(name, source, out, nemu=None):
                HERE / 'platform.c', AM / 'src/trm.c', AM / 'src/ioe.c']
     sources += [SDK / 'components' / path for path in ('time/src/time.c', 'heap/src/heap.c',
                 'libc/src/stdio.c', 'libc/src/stdio_port.c', 'libc/src/string.c')]
+    sources.append(AM / 'student/klib.c')
     objects = []
     for i, path in enumerate(sources + files):
         flags = common.copy()
         if path in files:
             flags += ['-Dmain=kernel_main', '-I' + str(root / 'include'), *options]
-        if path.name == 'platform.c':
+        if path == HERE / 'platform.c':
             flags += mode
         if path == AM / 'src/trm.c':
             flags += ['-fno-inline']  # Keep halt as the emulator's single exit point.

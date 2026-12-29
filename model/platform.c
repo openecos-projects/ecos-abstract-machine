@@ -124,34 +124,17 @@ void ioe_write(int reg, void *buf)
 #define POOL_MB 4
 #endif
 static _Alignas(max_align_t) unsigned char pool[POOL_MB * 1024 * 1024];
-void *malloc(size_t size)
+static bool pool_ready;
+static bool prepare_pool(void)
 {
-    static bool ready;
-    if (!ready) {
-        if (ecos_heap_add_pool((uintptr_t)pool, sizeof(pool), ECOS_HEAP_ZONE_INTERNAL)) return NULL;
-        ready = true;
-    }
-    return ecos_heap_malloc(size);
+    if (!pool_ready)
+        pool_ready = ecos_heap_add_pool((uintptr_t)pool, sizeof(pool), ECOS_HEAP_ZONE_INTERNAL) == ECOS_OK;
+    return pool_ready;
 }
+void *malloc(size_t size) { return prepare_pool() ? ecos_heap_malloc(size) : NULL; }
+void *calloc(size_t count, size_t size)
+{
+    return prepare_pool() ? ecos_heap_calloc(ECOS_HEAP_ZONE_INTERNAL, count, size) : NULL;
+}
+void *realloc(void *ptr, size_t size) { return prepare_pool() ? ecos_heap_realloc(ptr, size) : NULL; }
 void free(void *p) { ecos_heap_free(p); }
-static unsigned seed = 1;
-void srand(unsigned value) { seed = value; }
-int rand(void)
-{
-    seed = seed * 1103515245u + 12345u;
-    return (seed >> 16) & 0x7fff;
-}
-int abs(int x) { return x < 0 ? -x : x; }
-char *strcat(char *dst, const char *src)
-{
-    strcpy(dst + strlen(dst), src);
-    return dst;
-}
-int sprintf(char *buf, const char *fmt, ...)
-{
-    va_list args;
-    va_start(args, fmt);
-    int result = vsnprintf(buf, SIZE_MAX, fmt, args);
-    va_end(args);
-    return result;
-}

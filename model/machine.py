@@ -72,6 +72,7 @@ class Machine:
         self.samples = []
         self.frames = self.us = self.keys_read = self.yields = self.irqs = 0
         self.video_frames = 0
+        self.frame_limit = None
         self.console_bytes = 0
         self.shown = 0
         cpu.mem_write(self.symbols['ecos_am_exit_code'], b'\xa5' * 4)
@@ -124,6 +125,8 @@ class Machine:
                 if display:
                     self.screen.display(pixels)
                     self.last_display = now
+            if self.frames == self.frame_limit:
+                cpu.emu_stop()
 
     def trap(self, pc, cause):
         # Unicorn does not provide a board interrupt controller. Enter the guest's
@@ -151,6 +154,8 @@ class Machine:
         cpu, symbols = self.cpu, self.symbols
         status = None
         sent = False
+        if name == 'student':
+            self.frame_limit = frames
         if not self.live and name in ('snake', 'litenes', 'typing-game'):
             self.keys.append(0x8000 | KEYS[{'snake': 'UP', 'litenes': 'I', 'typing-game': 'A'}[name]])
         while True:
@@ -165,7 +170,9 @@ class Machine:
                 cpu.emu_start(self.pc, 0, count=16)
                 status = int.from_bytes(cpu.mem_read(symbols['ecos_am_exit_code'], 4), 'little', signed=True)
                 break
-            if name == 'thread-os' and cpu.reg_read(reg.UC_RISCV_REG_MSTATUS) & 8:
+            if name == 'student' and frames and self.frames >= frames:
+                break
+            if name in ('thread-os', 'student') and cpu.reg_read(reg.UC_RISCV_REG_MSTATUS) & 8:
                 self.trap(self.pc, 0x80000007)
                 self.pc = cpu.reg_read(reg.UC_RISCV_REG_PC)
                 self.irqs += 1
