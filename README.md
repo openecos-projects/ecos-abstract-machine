@@ -2,7 +2,15 @@
 
 ECOS Embedded SDK 4.x 的可选 RISC-V AM 适配。将本仓库作为 SDK 的 `environments/abstract-machine` 子模块使用。需要支持环境组件和示例发现的 ECOS CLI。
 
-## 构建与使用
+## 运行 am-kernels
+
+[RV32 模型使用指南](model/README.md)提供 `kernels`、`cpu-tests` 和 `benchmarks` 三组命令。模型直接运行本地课程程序，支持图形、按键、控制台、时基、单 hart 上下文切换和定时中断。模型专用设备不改变开发板声明。以下命令在 SDK 根目录执行。
+
+```sh
+python3 -B environments/abstract-machine/model/run.py kernels --source /path/to/am-kernels --nemu /path/to/nemu
+```
+
+## 板级构建与使用
 
 在 SDK 根目录执行以下命令。示例工程由 CLI 复制到独立目录。
 
@@ -15,7 +23,7 @@ python3 tools/ecos.py --sdk "$PWD" build --project testdir/am-hello
 
 在生成的 `main.c` 中使用 `int main(const char *args)`。示例的 `defines` 只将应用入口改名为 `am_main`。SDK 启动及链接脚本保留原有的 `main(void)` 入口，由 `am-runtime` 初始化板级控制台，再传入空字符串调用 AM 应用。程序返回后，`halt` 将结果存入 `ecos_am_exit_code` 并停留在循环中。
 
-## 已接入的功能
+## 板级已接入的功能
 
 - TRM 提供 `putch`、`halt` 和由链接脚本 `_heap_start`、`_heap_end` 定义的 `Area heap`。应用自行管理该区间时应避免与其他分配器重复使用。
 - IOE 支持 UART_CONFIG、UART_TX、UART_RX。采用 BSP 文本控制台的换行转换，接收无数据时返回 `(char)-1`。初始化失败、读写错误或短写会停止程序。
