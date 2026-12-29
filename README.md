@@ -1,6 +1,14 @@
 # ECOS Abstract Machine
 
-ECOS Embedded SDK 4.x 的可选 RISC-V AM 适配。将本仓库作为 SDK 的 `environments/abstract-machine` 子模块使用。需要支持环境组件和示例发现的 ECOS CLI。
+ECOS Abstract Machine 是 [ECOS Embedded SDK](https://github.com/openecos-projects/embedded-sdk) 4.x 官方可选教学扩展，面向一生一芯与 RISC-V 课程。此仓库独立维护 AM 运行时、教学接口、学生程序适配、示例和模型。SDK 提供硬件接口、CLI 和构建系统。运行时依赖 SDK，普通原生工程无需初始化 AM。
+
+## 配套开发与版本
+
+在 SDK 源码根目录执行 `git submodule update --init -- environments/abstract-machine` 获取 SDK 固定的提交。开发时使用该目录作为 AM 工作树。单独克隆本仓库可阅读、修改和评审源码，脚本与测试按 SDK 中的子模块路径寻找依赖。
+
+AM 以本仓库完整提交 ID 标识版本。提交变更时使用 `git commit -s`，在本仓库提交 PR，列出所用 SDK 提交、接口影响、原始观测和验证范围。待 AM 提交可公开获取后，在 SDK 单独更新子模块指针。不要把工作树改动、分支头或课程本地资源当作已发布版本。
+
+从配套 SDK 的干净 checkout 执行 `python3 tools/ci_am.py` 核对两个提交。开发中可在准备好 SDK 工具链、Python 依赖和模拟器的 Linux 主机执行 `python3 -m tools.ci_tests --require-models`。软件模拟和实板测量分别留存。
 
 ## 运行自己编写的程序
 
